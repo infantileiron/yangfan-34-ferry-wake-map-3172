@@ -7,11 +7,13 @@ from sqlalchemy import and_, or_, select, update
 
 from src.business.algorithm import analyze
 from src.business.profile import PROFILE
+from src.business.runsheet import partition
 from src.config.settings import ARTIFACTS, Session
 from src.constants.workflow import Stage
 from src.models.base import new_id, utcnow
 from src.models.dataset import Dataset
 from src.models.run import Run
+from src.services import calibrations
 from src.services.audit import record
 from src.services.exports import result_keys
 from src.utils.csv_data import render_csv
@@ -67,12 +69,23 @@ def execute(job):
     result = None
     error = None
     try:
-        result = verify_result(analyze(rows, parameter))
+        parts = partition(rows)
+        active_calibration = None
+        oblique_setups = {row["setup"] for row in parts["pending"] if row["setup"] != parts["map_setup"]}
+        oblique_setup = next(iter(oblique_setups)) if oblique_setups else None
+        if oblique_setup is not None:
+            # \u4e00\u4e2a\u8ba1\u7b97\u5355\u53ea\u5904\u7406\u4e00\u79cd\u659c\u62cd\u914d\u7f6e\uff0c\u5176\u4f59\u659c\u62cd\u6309\u65e0\u6709\u6548\u7248\u672c\u8865\u91c7\u3002
+            active_calibration = calibrations.load_active(oblique_setup, parts["map_setup"])
+        result = verify_result(analyze(rows, parameter, active_calibration))
         artifact = f"{run_id}-{lease}.csv"
         path = ARTIFACTS / artifact
         temporary = path.with_suffix(".tmp")
         temporary.write_text("\ufeff" + render_csv(result["rows"], result_keys(), protect=True), encoding="utf-8")
         temporary.replace(path)
+        calibrations.publish(
+            run_id, result, "worker",
+            map_setup=parts["map_setup"], oblique_setup=oblique_setup,
+        )
     except ValueError as exc:
         error = str(exc)
     except Exception:
