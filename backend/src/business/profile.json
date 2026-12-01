@@ -1,0 +1,44 @@
+{
+  "title":"镜渡船模·缩比尾波航态标样定位",
+  "subtitle":"将缩比船模尾波在标样图上定位，生成回放片段和补标队列。",
+  "team":"镜渡船模水槽记录组 · 7 人，整理教学水槽的三类示范航态。",
+  "workflow":"试验员为每次船模航行登记俯拍尾波数据，记录员从固定标样录像挑近似水花片段，比对转向和推进过程。",
+  "pain_points":["波峰角单列无法区分不同状态，航态之间沿连续水波带渐变。","水槽镜头变更后，旧标样会被错当成可比校准。","标样卡只记录录像卷号，复看者需要拖动数分钟找合适的 6 秒。"],
+  "upstream":"接收同一水槽和镜头下的波纹角、峰值、条纹间距、衰减、偏移和对称度，以及人工标注的航态、存档卷号和时间。",
+  "downstream":"回放员领取待看片与参考卷的六秒区间，仍缺标样的工况交给水槽记录员补采。",
+  "labels":{"datasets":"尾波计量批","runs":"航态建图单","results":"标样定位","handoff":"回放片单","input":"尾波 CSV","action":"定位参考标样"},
+  "algorithm":"Isomap 测地距离降维与参考标样定位",
+  "method":"仅在标样上标准化六个尾波字段，建 7 近邻图，以最短路近似测地距离并投影到二维。若拟合图不连通，要求补采过渡航态。留出和待定位按已拟合的 Isomap 投影，匹配投影中最近标样。原始空间最近距离超过标样留一 P95 的指定倍数时拒绝匹配，异航态投影距离差不足 0.08 时交双标样复核。通过的标样返回起点及六秒回放范围。",
+  "seed_name":"镜渡_J3缩比船模尾波_2026-11-29.csv",
+  "scenario":["13:20 试验员导出镜渡_J3缩比船模尾波_2026-11-29.csv。","13:30 确认 72 条录像标样、30 条留出测次和 6 条待定位。","13:35 以原始空间标样距离 P95 的 2 倍提交定位。","13:42 检查留出航态命中率及近邻保持度。","13:48 将 JD-P03 斜拍工况、JD-P04 跨轨迹观测排补标，JD-P06 找两个标样对比。","14:00 签发 JD-P01 的参考录像片段，由回放员以半速逐次对照。"],
+  "columns":[
+    {"key":"sample_id","label":"测次编号","type":"text"},{"key":"split","label":"用途","type":"text","choices":["标样","留出","待定位"]},
+    {"key":"capture","label":"本次拍摄片号","type":"text"},{"key":"setup","label":"水槽与镜头配置","type":"text"},
+    {"key":"state","label":"人工航态","type":"text","choices":["贴岸推行","中槽直航","弯槽调头"],"optional":true},
+    {"key":"clip","label":"参考录像卷号","type":"text","optional":true},
+    {"key":"clip_start_s","label":"片段起点（秒）","type":"number","min":0,"max":86400,"optional":true},
+    {"key":"crest_angle_deg","label":"波纹展开角（°）","type":"number","min":0,"max":90},
+    {"key":"wave_mm","label":"波峰（mm）","type":"number","min":0,"max":70},
+    {"key":"spacing_mm","label":"有符号条纹偏距（mm）","type":"number","min":-100,"max":120},
+    {"key":"decay_ratio","label":"尾波衰减比","type":"number","min":0,"max":1},
+    {"key":"wake_offset_mm","label":"尾波轴偏（mm）","type":"number","min":-90,"max":90},
+    {"key":"symmetry","label":"左右波纹对称度","type":"number","min":0,"max":1}
+  ],
+  "parameter":{"key":"distance_multiplier","label":"原始尾波覆盖倍数","default":2,"min":1,"max":4,"step":0.1,"description":"相对于标样最近距离的留一 P95，待定位超过阈值就需要补标。"},
+  "result_columns":[
+    {"key":"sample_id","label":"测次编号"},{"key":"capture","label":"本次拍摄片"},{"key":"setup","label":"水槽配置"},
+    {"key":"reference_id","label":"确认参考标样"},{"key":"nearest_candidate_id","label":"待核近邻标样"},{"key":"navigation_state","label":"参考航态"},{"key":"clip","label":"参考录像卷"},{"key":"clip_start_s","label":"回放起点（秒）"},
+    {"key":"alternate_id","label":"异航态近邻"},{"key":"normalized_distance","label":"原始空间最近距离"},{"key":"manifold_distance","label":"降维空间匹配距离"},
+    {"key":"state_gap","label":"异航态间隔"},{"key":"peak_wave_mm","label":"波峰（mm）"},{"key":"decision","label":"处理"},{"key":"reason","label":"理由"}
+  ],
+  "chart":{"key":"peak_wave_mm","label":"波峰（mm）"},
+  "verification":{"path":"/api/domain/wake-reel/{run_id}","assertions":[
+    {"sample_id":"JD-P01","key":"navigation_state","value":"贴岸推行"},
+    {"sample_id":"JD-P01","key":"decision","value":"领标样对照"},
+    {"sample_id":"JD-P02","key":"navigation_state","value":"弯槽调头"},
+    {"sample_id":"JD-P03","key":"reason","value":"水槽镜头配置未建图"},
+    {"sample_id":"JD-P04","key":"reason","value":"原始尾波空间超出标样覆盖"},
+    {"sample_id":"JD-P05","key":"navigation_state","value":"中槽直航"},
+    {"sample_id":"JD-P06","key":"decision","value":"双标样复核"}
+  ]}
+}
